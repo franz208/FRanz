@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Gesture Tangan Multifungsi</title>
+  <style>
+    body {
+      text-align: center;
+      background: black;
+      color: white;
+      font-family: Arial;
+    }
+    video, canvas {
+      border: 2px solid white;
+      border-radius: 10px;
+    }
+    h1 {
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<h1 id="status">Tunjukkan tanganmu...</h1>
+
+<video id="video" width="320" height="240" autoplay></video>
+<canvas id="canvas" width="320" height="240"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const statusText = document.getElementById("status");
+
+// Fungsi cek jari terbuka
+function isFingerUp(landmarks, tip, pip) {
+  return landmarks[tip].y < landmarks[pip].y;
+}
+
+// Deteksi gesture
+function detectGesture(landmarks) {
+  const thumb = landmarks[4].x < landmarks[3].x; // sederhana
+  const index = isFingerUp(landmarks, 8, 6);
+  const middle = isFingerUp(landmarks, 12, 10);
+  const ring = isFingerUp(landmarks, 16, 14);
+  const pinky = isFingerUp(landmarks, 20, 18);
+
+  if (index && middle && ring && pinky) {
+    return "👋 Menyapa!";
+  }
+  if (thumb && !index && !middle && !ring && !pinky) {
+    return "👍 Jempol!";
+  }
+  if (index && middle && !ring && !pinky) {
+    return "✌️ Peace!";
+  }
+  if (!index && !middle && !ring && !pinky) {
+    return "✊ Kepalan!";
+  }
+
+  return "🤔 Gesture tidak dikenal";
+}
+
+// Setup MediaPipe
+const hands = new Hands({
+  locateFile: (file) => {
+    return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+  }
+});
+
+hands.setOptions({
+  maxNumHands: 1,
+  minDetectionConfidence: 0.7,
+  minTrackingConfidence: 0.7
+});
+
+hands.onResults(results => {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (results.multiHandLandmarks.length > 0) {
+    const landmarks = results.multiHandLandmarks[0];
+    const gesture = detectGesture(landmarks);
+    statusText.innerText = gesture;
+  } else {
+    statusText.innerText = "Tunjukkan tanganmu...";
+  }
+});
+
+// Kamera
+const camera = new Camera(video, {
+  onFrame: async () => {
+    await hands.send({ image: video });
+  },
+  width: 320,
+  height: 240
+});
+
+camera.start();
+</script>
+
+</body>
+</html>
